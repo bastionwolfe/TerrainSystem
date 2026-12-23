@@ -1,0 +1,13 @@
+# Spatial and math hardening
+
+The original custom Newton square root, Taylor-series sine/cosine, radian wrapping, quaternion Hamilton product, rotation and normalized linear interpolation, vector operations, transform formulas and bilinear terrain sampling remain in place. The standalone API uses camelCase names; no formulas, numeric representations or scale conventions were changed by the final naming pass. `<cmath>` supplies finite-value checks in production, not replacement implementations of these algorithms.
+
+- Vector and quaternion operations reject non-finite inputs and non-finite results. Compound assignments compute and validate the result before committing it. A true zero vector normalizes to zero; a nonzero vector whose calculated squared length underflows to zero throws. Zero quaternion normalization/inversion is invalid. The public aggregate fields remain directly writable; validation occurs at operation boundaries.
+- Angle conversions remain `constexpr`; invalid runtime inputs/results throw. Trigonometry retains the original bounded input range of ±100 revolutions. Precision remains single precision; extreme magnitudes may be rejected because intermediate calculations overflow or underflow even if a more sophisticated algorithm could handle them.
+- Transform operations use the original scale/rotate/translate order and validate through math operations. Forward zero scaling is allowed; inverse scaling rejects zero and non-finite components. Grounding changes only Z and commits after successful sampling.
+- `TerrainSpatial` uses a non-owning map reference and rejects temporary maps. Its header forward declares `Transform`; consumers constructing one must include `Spatial/Transform.h` directly. X/Y validation, positive finite scale checks, overflow checks and center round-trip validation guard floating-point conversions. Z is ignored by horizontal queries.
+- `TerrainTile`, `TerrainDetail`, `Vector3`, `Quaternion` and `Transform` are constrained to be trivially copyable. This does not make raw binary serialization portable.
+
+No fast-math, finite-math-only or flush-to-zero modes should be enabled. The hardening checks add work on hot paths and are not a claim of correctly rounded transcendental functions. Thread safety, robust extreme-magnitude normalization algorithms, and a general math-library accuracy study are out of scope.
+
+`SpatialHardeningTests` verifies representative math operations, invalid inputs, rollback, layout/aggregate properties, terrain scale and boundary validation, and interpolation. Run it with CTest as described in the root README.
